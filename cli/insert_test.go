@@ -31,6 +31,19 @@ func TestNgsscProcessWithSetEnvironmentVariable(t *testing.T) {
 	assertContains(t, context.ReadFile("index.html"), expect, "Expected html to contain iife.")
 }
 
+func TestNgsscProcessWithMaliciousEnvironmentVariable(t *testing.T) {
+	context := newTestDir(t)
+	context.CreateFile("index.html", configHTMLTemplate)
+	context.CreateFile("ngssc.json", `{"variant":"process","environmentVariables":["TEST_VALUE"]}`)
+
+	os.Setenv("TEST_VALUE", "</script><script>alert('xss')</script>")
+	result := runWithArgs("insert", context.path)
+	os.Unsetenv("TEST_VALUE")
+	assertSuccess(t, result)
+	expect := `<script>(function(self){self.process={"env":{"TEST_VALUE":"\u003c/script\u003e\u003cscript\u003ealert('xss')\u003c/script\u003e"}};})(window)</script>`
+	assertContains(t, context.ReadFile("index.html"), expect, "Expected html to contain iife.")
+}
+
 func TestNgsscProcessWithSetEnvironmentVariableAndCwd(t *testing.T) {
 	context := newTestDir(t)
 	context.CreateFile("index.html", configHTMLTemplate)

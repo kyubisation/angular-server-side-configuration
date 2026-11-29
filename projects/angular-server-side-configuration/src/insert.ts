@@ -46,7 +46,7 @@ function insertWithNgssc(directory: string, dryRun: boolean) {
 function populateVariables(variables: string[]) {
   const populatedVariables: Record<string, string | null> = {};
   variables.forEach(
-    (v) => (populatedVariables[v] = v in process.env ? process.env[v] || '' : null),
+    (v) => (populatedVariables[v] = v in process.env ? encodeURI(process.env[v] || '') : null),
   );
   return populatedVariables;
 }

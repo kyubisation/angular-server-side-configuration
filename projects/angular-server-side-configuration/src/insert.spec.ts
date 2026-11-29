@@ -41,7 +41,7 @@ describe('insert', () => {
   }
 
   beforeEach(() => {
-       console.log = () => void 0;
+    console.log = () => void 0;
     process.env['TEST'] = envTestContent;
     directory = mkdtempSync(join(tmpdir(), 'insert'));
     subdirectories = ['de', 'en', 'fr'].map((d) => join(directory, d));
@@ -73,6 +73,22 @@ describe('insert', () => {
     }
   });
 
+  it('should escape malicious variables', () => {
+    createFiles();
+    writeFileSync(
+      join(directory, 'ngssc.json'),
+      JSON.stringify({ ...ngssc, filePattern: '**/index.html' }),
+      'utf8',
+    );
+    process.env['TEST'] = `</script><script>alert('xss')</script>`;
+    insert({ directory });
+    for (const file of subdirectories.map((d) => join(d, 'index.html'))) {
+      expect(readFileSync(file, 'utf8')).toContain(
+        `<script>(function(self){self.process={"env":{"TEST":"%3C/script%3E%3Cscript%3Ealert('xss')%3C/script%3E","TEST2":null}};})(window)</script>`,
+      );
+    }
+  });
+
   it('should insert into html with recursive true', () => {
     createFiles();
     insert({ directory, recursive: true });
@@ -90,10 +106,9 @@ describe('insert', () => {
 
     const test2Value = 'test2';
     process.env['TEST2'] = test2Value;
-    const changedIife =
-           `<script>(function(self){self.process=${JSON.stringify({
-        env: { TEST: envTestContent, TEST2: test2Value },
-      })};})(window)</script>`;
+    const changedIife = `<script>(function(self){self.process=${JSON.stringify({
+      env: { TEST: envTestContent, TEST2: test2Value },
+    })};})(window)</script>`;
     insert({ directory, recursive: true });
     for (const file of subdirectories.map((d) => join(d, 'index.html'))) {
       expect(readFileSync(file, 'utf8')).not.toContain(iife);
